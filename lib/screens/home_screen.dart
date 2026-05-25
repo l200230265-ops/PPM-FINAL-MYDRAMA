@@ -8,6 +8,7 @@ import '../models/drama.dart';
 import '../models/user_session.dart';
 import '../services/auth_api_service.dart';
 import '../services/drama_api_service.dart';
+import '../services/profile_photo_storage.dart';
 import '../widgets/drama_poster.dart';
 import 'drama_detail_screen.dart';
 import 'drama_form_screen.dart';
@@ -56,6 +57,13 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _api = DramaApiService(token: widget.session.token);
     _loadInitial();
+    _loadProfilePhoto();
+  }
+
+  Future<void> _loadProfilePhoto() async {
+    final bytes = await ProfilePhotoStorage.load(widget.session.username);
+    if (!mounted || bytes == null) return;
+    setState(() => _profileImageBytes = bytes);
   }
 
   @override
@@ -161,25 +169,29 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (result == null) return;
 
-    setState(() {
-      _genreDramas.insert(
-        0,
-        Drama(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          title: result.title,
-          year: result.year,
-          rating: result.rating,
-          genres: result.genres,
-          tags: result.tags,
-          synopsis: result.synopsis,
-          posterAsset: result.posterAsset,
-          posterBytes: result.posterBytes,
-          isFavorite: false,
-          isInMyList: false,
-          mainCast: result.mainCast,
-        ),
+    try {
+      await _api.createDrama(
+        title: result.title,
+        year: result.year,
+        rating: result.rating,
+        genres: result.genres,
+        tags: result.tags,
+        synopsis: result.synopsis,
+        posterBytes: result.posterBytes,
+        mainCast: result.mainCast,
       );
-    });
+      if (!mounted) return;
+      await _loadInitial();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Drama berhasil ditambahkan.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menambah drama: $e')),
+      );
+    }
   }
 
   Future<void> _openEditDrama(Drama drama) async {
@@ -189,29 +201,43 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (result == null) return;
 
-    setState(() {
-      final index = _genreDramas.indexWhere((d) => d.id == drama.id);
-      if (index == -1) return;
-      _genreDramas[index] = _genreDramas[index].copyWith(
+    try {
+      await _api.updateDrama(
+        id: drama.id,
         title: result.title,
         year: result.year,
         rating: result.rating,
         genres: result.genres,
         tags: result.tags,
         synopsis: result.synopsis,
-        posterAsset: result.posterAsset,
         posterBytes: result.posterBytes,
         mainCast: result.mainCast,
       );
-    });
+      if (!mounted) return;
+      await _loadInitial();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Drama berhasil diperbarui.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengubah drama: $e')),
+      );
+    }
   }
 
-  void _deleteDrama(Drama drama) {
-    setState(() {
-      _genreDramas.removeWhere((d) => d.id == drama.id);
-      _popularDramas.removeWhere((d) => d.id == drama.id);
-      _recentDramas.removeWhere((d) => d.id == drama.id);
-    });
+  Future<void> _deleteDrama(Drama drama) async {
+    try {
+      await _api.deleteDrama(drama.id);
+      if (!mounted) return;
+      await _loadInitial();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus drama: $e')),
+      );
+    }
   }
 
   Future<void> _toggleFavorite(Drama drama) async {
@@ -261,9 +287,9 @@ class _HomeScreenState extends State<HomeScreen> {
           onOpenDrama: _openDetail,
           onEdit: widget.session.isAdmin ? () => _openEditDrama(drama) : null,
           onDelete: widget.session.isAdmin
-              ? () {
-                  _deleteDrama(drama);
-                  Navigator.pop(context);
+              ? () async {
+                  await _deleteDrama(drama);
+                  if (context.mounted) Navigator.pop(context);
                 }
               : null,
           onToggleFavorite: () => _toggleFavorite(detail),
@@ -356,7 +382,8 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         return _CatalogTab(
           isAdmin: widget.session.isAdmin,
-          profileName: widget.session.displayName,
+          greetingName: widget.session.greetingName,
+          profileImageBytes: _profileImageBytes,
           categories: _categories,
           popularDramas: _popularDramas,
           recentDramas: _recentDramas,
@@ -392,7 +419,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return _ProfileTab(
           isAdmin: widget.session.isAdmin,
           onLogout: widget.onLogout,
-          profileName: widget.session.displayName,
+          username: widget.session.username,
           email: widget.session.email,
           firstName: widget.session.firstName,
           lastName: widget.session.lastName,
@@ -420,8 +447,10 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             }
           },
-          onImagePicked: (bytes) {
+          onImagePicked: (bytes) async {
             setState(() => _profileImageBytes = bytes);
+            await ProfilePhotoStorage.save(widget.session.username, bytes);
+            if (!mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Profile photo updated.'),
@@ -439,7 +468,8 @@ class _HomeScreenState extends State<HomeScreen> {
 class _CatalogTab extends StatelessWidget {
   const _CatalogTab({
     required this.isAdmin,
-    required this.profileName,
+    required this.greetingName,
+    this.profileImageBytes,
     required this.categories,
     required this.popularDramas,
     required this.recentDramas,
@@ -457,7 +487,8 @@ class _CatalogTab extends StatelessWidget {
   });
 
   final bool isAdmin;
-  final String profileName;
+  final String greetingName;
+  final Uint8List? profileImageBytes;
   final List<String> categories;
   final List<Drama> popularDramas;
   final List<Drama> recentDramas;
@@ -485,7 +516,7 @@ class _CatalogTab extends StatelessWidget {
               style: const TextStyle(color: Colors.white, fontSize: 20),
             ),
             Text(
-              '${profileName.toLowerCase()}!',
+              '${greetingName.toLowerCase()}!',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 20,
@@ -499,7 +530,12 @@ class _CatalogTab extends StatelessWidget {
               child: CircleAvatar(
                 radius: 14,
                 backgroundColor: Colors.white.withValues(alpha: 0.7),
-                child: const Icon(Icons.person, color: Color(0xFF0F4A5D), size: 18),
+                backgroundImage: profileImageBytes != null
+                    ? MemoryImage(profileImageBytes!)
+                    : null,
+                child: profileImageBytes == null
+                    ? const Icon(Icons.person, color: Color(0xFF0F4A5D), size: 18)
+                    : null,
               ),
             ),
           ],
@@ -1082,7 +1118,7 @@ class _ProfileTab extends StatefulWidget {
   const _ProfileTab({
     required this.isAdmin,
     required this.onLogout,
-    required this.profileName,
+    required this.username,
     required this.email,
     required this.firstName,
     required this.lastName,
@@ -1094,7 +1130,7 @@ class _ProfileTab extends StatefulWidget {
 
   final bool isAdmin;
   final VoidCallback onLogout;
-  final String profileName;
+  final String username;
   final String email;
   final String firstName;
   final String lastName;
@@ -1175,7 +1211,7 @@ class _ProfileTabState extends State<_ProfileTab> {
         const SizedBox(height: 12),
         Center(
           child: Text(
-            widget.profileName,
+            widget.username,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 24,
@@ -1191,6 +1227,35 @@ class _ProfileTabState extends State<_ProfileTab> {
           ),
         ),
         const SizedBox(height: 22),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Username',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                widget.username,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         if (widget.isAdmin)
           _ProfileAction(
             title: 'Add Kdrama',
@@ -1459,8 +1524,10 @@ class _EmptyCard extends StatelessWidget {
 }
 
 class _ProfileTextField extends StatelessWidget {
-  const _ProfileTextField(
-      {required this.label, required this.controller});
+  const _ProfileTextField({
+    required this.label,
+    required this.controller,
+  });
 
   final String label;
   final TextEditingController controller;

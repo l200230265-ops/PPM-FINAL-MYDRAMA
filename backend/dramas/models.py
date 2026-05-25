@@ -32,6 +32,12 @@ class Drama(models.Model):
     rating = models.FloatField(default=0)
     synopsis = models.TextField(blank=True)
     poster_path = models.CharField(max_length=255, blank=True)
+    poster_image = models.ImageField(
+        upload_to='dramas/posters/',
+        blank=True,
+        null=True,
+    )
+    is_manual = models.BooleanField(default=False)
     first_air_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=50, blank=True)
     is_ongoing = models.BooleanField(default=False)

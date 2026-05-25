@@ -82,14 +82,25 @@ class AuthApiService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       String message = response.body;
       try {
-        final err = jsonDecode(response.body) as Map<String, dynamic>;
-        if (err.containsKey('detail')) {
-          message = err['detail'].toString();
-        } else if (err.isNotEmpty) {
-          message = err.values.first.toString();
-        }
+        final err = jsonDecode(response.body);
+        message = _extractErrorMessage(err) ?? message;
       } catch (_) {}
       throw Exception(message);
     }
+  }
+
+  String? _extractErrorMessage(dynamic err) {
+    if (err is Map<String, dynamic>) {
+      if (err['detail'] != null) return err['detail'].toString();
+      for (final value in err.values) {
+        if (value is List && value.isNotEmpty) {
+          return value.first.toString();
+        }
+        if (value is String && value.isNotEmpty) {
+          return value;
+        }
+      }
+    }
+    return null;
   }
 }

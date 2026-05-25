@@ -53,6 +53,11 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError('Username sudah dipakai.')
         return value
 
+    def validate_email(self, value: str) -> str:
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError('Email sudah dipakai.')
+        return value
+
     def create(self, validated_data):
         user = User.objects.create_user(
             username=validated_data['username'],
@@ -86,6 +91,12 @@ class ProfileUpdateSerializer(serializers.Serializer):
     first_name = serializers.CharField(required=False, allow_blank=True)
     last_name = serializers.CharField(required=False, allow_blank=True)
     email = serializers.EmailField(required=False)
+
+    def validate_email(self, value: str) -> str:
+        user = self.context['request'].user
+        if User.objects.filter(email__iexact=value).exclude(pk=user.pk).exists():
+            raise serializers.ValidationError('Email sudah dipakai.')
+        return value
 
     def update(self, instance: User, validated_data):
         profile, _ = UserProfile.objects.get_or_create(user=instance)

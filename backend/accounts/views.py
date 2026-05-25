@@ -49,7 +49,11 @@ class MeView(APIView):
         return Response(UserSerializer(request.user).data)
 
     def patch(self, request):
-        serializer = ProfileUpdateSerializer(data=request.data, partial=True)
+        serializer = ProfileUpdateSerializer(
+            data=request.data,
+            partial=True,
+            context={'request': request},
+        )
         serializer.is_valid(raise_exception=True)
         serializer.update(request.user, serializer.validated_data)
         return Response(UserSerializer(request.user).data)

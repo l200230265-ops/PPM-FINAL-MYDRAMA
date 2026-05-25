@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -12,8 +13,9 @@ class DramaApiService {
   final String? token;
   final String _root = ApiConfig.apiRoot;
 
-  Map<String, String> _headers() {
-    final h = <String, String>{'Content-Type': 'application/json'};
+  Map<String, String> _headers({bool json = true}) {
+    final h = <String, String>{};
+    if (json) h['Content-Type'] = 'application/json';
     if (token != null && token!.isNotEmpty) {
       h['Authorization'] = 'Token $token';
     }
@@ -119,6 +121,95 @@ class DramaApiService {
     );
     _ensureSuccess(response);
     return _parseList(jsonDecode(response.body));
+  }
+
+  Future<Drama> createDrama({
+    required String title,
+    required int year,
+    required double rating,
+    required List<String> genres,
+    required List<String> tags,
+    required String synopsis,
+    Uint8List? posterBytes,
+    List<CastMember> mainCast = const [],
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$_root/dramas/'),
+    );
+    request.headers.addAll(_headers(json: false));
+    request.fields['title'] = title;
+    request.fields['year'] = year.toString();
+    request.fields['rating'] = rating.toString();
+    request.fields['synopsis'] = synopsis;
+    request.fields['genres'] = jsonEncode(genres);
+    request.fields['tags'] = jsonEncode(tags);
+    request.fields['main_cast'] = jsonEncode(
+      mainCast.map((c) => {'name': c.name}).toList(),
+    );
+    if (posterBytes != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'poster',
+          posterBytes,
+          filename: 'poster.jpg',
+        ),
+      );
+    }
+    final streamed = await _client.send(request);
+    final response = await http.Response.fromStream(streamed);
+    _ensureSuccess(response);
+    return Drama.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<Drama> updateDrama({
+    required String id,
+    required String title,
+    required int year,
+    required double rating,
+    required List<String> genres,
+    required List<String> tags,
+    required String synopsis,
+    Uint8List? posterBytes,
+    List<CastMember> mainCast = const [],
+  }) async {
+    final request = http.MultipartRequest(
+      'PUT',
+      Uri.parse('$_root/dramas/$id/'),
+    );
+    request.headers.addAll(_headers(json: false));
+    request.fields['title'] = title;
+    request.fields['year'] = year.toString();
+    request.fields['rating'] = rating.toString();
+    request.fields['synopsis'] = synopsis;
+    request.fields['genres'] = jsonEncode(genres);
+    request.fields['tags'] = jsonEncode(tags);
+    request.fields['main_cast'] = jsonEncode(
+      mainCast.map((c) => {'name': c.name}).toList(),
+    );
+    if (posterBytes != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'poster',
+          posterBytes,
+          filename: 'poster.jpg',
+        ),
+      );
+    }
+    final streamed = await _client.send(request);
+    final response = await http.Response.fromStream(streamed);
+    _ensureSuccess(response);
+    return Drama.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteDrama(String id) async {
+    final response = await _client.delete(
+      Uri.parse('$_root/dramas/$id/'),
+      headers: _headers(),
+    );
+    if (response.statusCode != 204 && (response.statusCode < 200 || response.statusCode >= 300)) {
+      throw Exception('API error ${response.statusCode}: ${response.body}');
+    }
   }
 
   Future<bool> toggleFavorite(String dramaId) async {

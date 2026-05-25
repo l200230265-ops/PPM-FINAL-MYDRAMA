@@ -83,7 +83,7 @@ class _LoginScreenState extends State<LoginScreen>
       if (!mounted) return;
       widget.onLogin(session);
     } catch (e) {
-      _showSnack('Login gagal. Periksa username/password dan pastikan backend aktif.');
+      _showSnack('Login gagal. Periksa username/password.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -118,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen>
       _showSnack('Akun berhasil dibuat!');
       widget.onLogin(session);
     } catch (e) {
-      _showSnack('Sign up gagal. Username mungkin sudah dipakai.');
+      _showSnack(_formatApiError(e, fallback: 'Sign up gagal.'));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -131,6 +131,18 @@ class _LoginScreenState extends State<LoginScreen>
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  String _formatApiError(Object error, {required String fallback}) {
+    final raw = error.toString().replaceFirst('Exception: ', '');
+    if (raw.contains('Username sudah dipakai')) {
+      return 'Username sudah dipakai.';
+    }
+    if (raw.contains('Email sudah dipakai')) {
+      return 'Email sudah dipakai.';
+    }
+    if (raw.length > 120) return fallback;
+    return raw.isNotEmpty ? raw : fallback;
   }
 
   // ── Build ─────────────────────────────────────────────────

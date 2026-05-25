@@ -1,6 +1,6 @@
 # MyDrama Backend (Django REST + Supabase + TMDB)
 
-API backend untuk aplikasi Flutter MyDrama. Data drakor diambil dari **TMDB** (ongoing, Korea, tahun 2020–2026) dan disimpan di **Supabase PostgreSQL** (atau SQLite untuk development lokal).
+API backend untuk aplikasi Flutter MyDrama. Data drakor diambil dari **TMDB** (ongoing & ended, Korea, tahun 2024–2026) dan disimpan di **Supabase PostgreSQL** (atau SQLite untuk development lokal).
 
 ## Setup
 
@@ -38,7 +38,9 @@ Salin `.env.example` ke `.env` dan isi:
 .\venv\Scripts\python manage.py sync_dramas --max-pages=20
 ```
 
-Proses ini mengambil **semua** drakor Korea (semua status: ongoing & ended) dengan tahun premiere 2020–2026, beserta genre, tag (keywords), poster, dan main cast.
+Proses ini mengambil **semua** drakor Korea (ongoing & ended) dengan tahun premiere 2024–2026, beserta genre, tag (keywords), poster, dan main cast.
+
+**Poster hilang di database?** Jalankan ulang perintah di atas. Sync akan mengisi ulang `poster_path` dari TMDB untuk setiap drama. Pastikan `TMDB_API_KEY` di `.env` masih valid.
 
 ### Auth & user
 
@@ -69,11 +71,16 @@ Proses ini mengambil **semua** drakor Korea (semua status: ongoing & ended) deng
 | GET | `/api/categories/` | Semua genre TV TMDB + `All` |
 | GET | `/api/dramas/` | Daftar drama (`?search=`, `?category=`) |
 | GET | `/api/dramas/{id}/` | Detail drama + main cast |
-| GET | `/api/dramas/popular/` | 10 drama rating tertinggi (2020–2026) |
+| GET | `/api/dramas/popular/` | 10 drama rating tertinggi (2024–2026) |
 | GET | `/api/dramas/recently-added/` | 4 drama ongoing terbaru tahun **2026** |
 | GET | `/api/dramas/{id}/you-may-also-like/` | Drama lain yang memiliki main cast sama |
+| POST | `/api/dramas/` | Tambah drama manual (admin, multipart + poster) |
+| PUT | `/api/dramas/{id}/` | Edit drama (admin; TMDB & manual) |
+| DELETE | `/api/dramas/{id}/` | Hapus drama **manual** saja (admin) |
 
 Query opsional (state lokal Flutter): `favorite_ids=1,2` dan `my_list_ids=3`.
+
+**Admin di app:** user dengan `is_staff`, `is_superuser`, atau username `admin`. Header: `Authorization: Token <token>`.
 
 ### Contoh response drama
 

@@ -11,7 +11,7 @@ from django.conf import settings
 
 TMDB_BASE = 'https://api.themoviedb.org/3'
 ONGOING_STATUS = 'Returning Series'
-YEAR_MIN = 2020
+YEAR_MIN = 2024
 YEAR_MAX = 2026
 
 
@@ -51,10 +51,18 @@ class TMDBClient:
         return self._get('/genre/tv/list').get('genres', [])
 
 
-def poster_url(path: str | None) -> str:
+def poster_url(path: str | None, request=None) -> str:
     if not path:
         return ''
-    return f'{settings.TMDB_IMAGE_BASE}{path}'
+    if path.startswith(('http://', 'https://')):
+        return path
+    if path.startswith('dramas/'):
+        url = f'{settings.MEDIA_URL}{path}'
+        if request:
+            return request.build_absolute_uri(url)
+        return url
+    url = f'{settings.TMDB_IMAGE_BASE}{path}'
+    return url
 
 
 def parse_year(first_air_date: str | None) -> int:

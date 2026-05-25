@@ -1,4 +1,4 @@
-"""Fetch Korean dramas (2020-2026, all statuses) from TMDB into the database."""
+"""Fetch Korean dramas (2024-2026, all statuses) from TMDB into the database."""
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
@@ -18,7 +18,7 @@ from dramas.services.tmdb import (
 
 
 class Command(BaseCommand):
-    help = 'Sync Korean TV dramas 2020-2026 (all statuses) from TMDB'
+    help = 'Sync Korean TV dramas 2024-2026 (ongoing & ended) from TMDB'
 
     def add_arguments(self, parser):
         parser.add_argument(

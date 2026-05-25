@@ -15,10 +15,8 @@ class UserSession {
   final String lastName;
   final bool isAdmin;
 
-  String get displayName {
-    final full = [firstName, lastName].where((e) => e.trim().isNotEmpty).join(' ');
-    return full.isNotEmpty ? full : username;
-  }
+  /// Greeting on home always uses username (login id).
+  String get greetingName => username;
 
   factory UserSession.fromJson(Map<String, dynamic> json, String token) {
     final user = json['user'] as Map<String, dynamic>? ?? json;

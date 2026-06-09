@@ -11,7 +11,8 @@ from django.conf import settings
 
 TMDB_BASE = 'https://api.themoviedb.org/3'
 ONGOING_STATUS = 'Returning Series'
-YEAR_MIN = 2024
+# Diubah agar fokus ke 2026
+YEAR_MIN = 2026
 YEAR_MAX = 2026
 
 
@@ -29,16 +30,13 @@ class TMDBClient:
         response.raise_for_status()
         return response.json()
 
-    def discover_korean_dramas(self, page: int = 1, year: int | None = None) -> dict[str, Any]:
+    def discover_korean_dramas(self, page: int = 1, year: int = 2026) -> dict[str, Any]:
         params = {
             'with_origin_country': 'KR',
-            'first_air_date.gte': f'{YEAR_MIN}-01-01',
-            'first_air_date.lte': f'{YEAR_MAX}-12-31',
+            'first_air_date_year': year,
             'sort_by': 'popularity.desc',
             'page': page,
         }
-        if year is not None:
-            params['first_air_date_year'] = year
         return self._get('/discover/tv', params)
 
     def tv_details(self, tmdb_id: int) -> dict[str, Any]:

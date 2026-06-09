@@ -9,7 +9,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         defaults = [
-            ('admin', 'admin123', 'admin1@gmail.com', True, 'Admin', ''),
+            ('admin', 'admin1234', 'admin1@gmail.com', True, 'Admin', ''),
             ('minjung', 'minjung123', 'minjung234@gmail.com', False, 'Minjung', 'Go'),
         ]
         for username, password, email, is_staff, first, last in defaults:

@@ -50,10 +50,14 @@ class DramaApiService {
       Uri.parse('$_root/categories/'),
       headers: _headers(),
     );
+
     _ensureSuccess(response);
+
     final list = jsonDecode(response.body) as List<dynamic>;
+
     return list
         .map((e) => (e as Map<String, dynamic>)['name'] as String)
+        .where((name) => !name.contains(','))
         .toList();
   }
 

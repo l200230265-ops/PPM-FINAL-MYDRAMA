@@ -1,4 +1,4 @@
-"""Fetch Korean dramas (2024-2026, all statuses) from TMDB into the database."""
+"""Fetch Korean dramas (2026, all statuses) from TMDB into the database."""
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
@@ -18,7 +18,7 @@ from dramas.services.tmdb import (
 
 
 class Command(BaseCommand):
-    help = 'Sync Korean TV dramas 2024-2026 (ongoing & ended) from TMDB'
+    help = 'Sync Korean TV dramas 2026 (ongoing & ended) from TMDB'
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -37,7 +37,7 @@ class Command(BaseCommand):
         seen_ids: set[int] = set()
         synced = 0
 
-        for year in range(YEAR_MIN, YEAR_MAX + 1):
+        for year in [2026]:
             self.stdout.write(f'Year {year}...')
             for page in range(1, max_pages + 1):
                 data = client.discover_korean_dramas(page=page, year=year)
@@ -81,7 +81,8 @@ class Command(BaseCommand):
     def _sync_drama(self, client: TMDBClient, tmdb_id: int) -> Drama | None:
         detail = client.tv_details(tmdb_id)
         year = parse_year(detail.get('first_air_date'))
-        if year < YEAR_MIN or year > YEAR_MAX:
+
+        if year != 2026:
             Drama.objects.filter(tmdb_id=tmdb_id).delete()
             return None
 
